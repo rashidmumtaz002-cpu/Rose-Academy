@@ -107,7 +107,7 @@
       .btn.small { min-height: 2.25rem; padding: 4px 12px; font-size: .92rem; }
 
       /* Tabs */
-      .tabs { display: flex; gap: 6px; margin-top: 18px; border-bottom: 2px solid var(--line); }
+      .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; border-bottom: 2px solid var(--line); }
       .tabs button {
         border: 0; background: none; padding: 10px 14px; font-weight: 600; color: var(--muted);
         border-bottom: 3px solid transparent; margin-bottom: -2px; min-height: 2.75rem;
@@ -207,6 +207,8 @@
       .stu-row:last-child { border-bottom: 0; }
       .stu-row input.sr-in { width: 4.5rem; flex: 0 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; }
       .stu-row input.nm-in { flex: 1 1 auto; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+      .stu-row input.ph-in { flex: 0 1 150px; min-width: 110px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+      @media (max-width: 560px) { .stu-row { flex-wrap: wrap; } .stu-row input.ph-in { flex: 1 1 140px; margin-left: calc(4.5rem + 8px); } }
       .icon-btn {
         flex: 0 0 auto; width: 2.75rem; height: 2.75rem; border-radius: 8px; border: 1px solid var(--line);
         background: var(--surface); color: var(--danger); font-size: 1.05rem;
@@ -214,6 +216,20 @@
       .add-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
       .add-row input.sr-in { width: 5.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; }
       .add-row input.nm-in { flex: 1 1 180px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+      .add-row input.ph-in { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+      .m-card .phone-line { margin-top: 6px; font-size: .92rem; }
+      .m-card .phone-line a { color: var(--accent); font-weight: 600; text-decoration: none; }
+      .m-card .phone-line a:hover { text-decoration: underline; }
+      /* Test Marks */
+      .test-pick { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+      .test-pick select { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; flex: 1 1 220px; min-height: 2.75rem; }
+      .test-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+      .test-row:last-child { border-bottom: 0; }
+      .test-row .sr { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+      .test-row .nm { flex: 1 1 auto; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+      .test-row input.ob-in { width: 6.5rem; flex: 0 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; text-align: center; font-variant-numeric: tabular-nums; }
+      .test-row .pct-cell { flex: 0 0 4.2rem; text-align: right; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+      @media (max-width: 480px) { .test-row { flex-wrap: wrap; } .test-row .nm { flex: 1 1 calc(100% - 3rem); } .test-row input.ob-in { margin-left: auto; } }
       .empty-note { color: var(--muted); text-align: center; padding: 22px 10px; }
 
       /* Modal + toast */
@@ -257,6 +273,7 @@
         <button type="button" role="tab" id="tab-mark" aria-selected="true" data-view="mark">Mark Attendance</button>
         <button type="button" role="tab" id="tab-month" aria-selected="false" data-view="month">Monthly Register</button>
         <button type="button" role="tab" id="tab-students" aria-selected="false" data-view="students">Students</button>
+        <button type="button" role="tab" id="tab-tests" aria-selected="false" data-view="tests">Test Marks</button>
       </nav>
 
       <!-- MARK ATTENDANCE -->
@@ -312,8 +329,37 @@
           <form class="add-row" id="addStuForm">
             <input class="sr-in" type="number" id="addSr" placeholder="Sr." aria-label="Serial number" inputmode="numeric" />
             <input class="nm-in" type="text" id="addName" placeholder="Student name" aria-label="Student name" />
+            <input class="ph-in" type="tel" id="addPhone" placeholder="Phone (optional)" aria-label="Phone number" inputmode="tel" autocomplete="tel" />
             <button class="btn primary" type="submit">Add student</button>
           </form>
+        </div>
+      </section>
+
+      <!-- TEST MARKS -->
+      <section class="view" id="view-tests" role="tabpanel" aria-labelledby="tab-tests">
+        <div class="panel">
+          <h2 id="testFormTitle">New test</h2>
+          <form id="testForm">
+            <div class="field-grid">
+              <div class="field"><label for="tName">Test name</label><input type="text" id="tName" placeholder="e.g. Monthly Test — Algebra" /></div>
+              <div class="field"><label for="tDate">Date</label><input type="date" id="tDate" /></div>
+              <div class="field"><label for="tTotal">Total marks</label><input type="number" id="tTotal" min="0" step="any" inputmode="decimal" placeholder="e.g. 25" /></div>
+            </div>
+            <div class="add-row">
+              <button class="btn primary" type="submit" id="btnSaveTest">Create test</button>
+              <button class="btn" type="button" id="btnCancelEditTest" hidden>Cancel edit</button>
+            </div>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>Tests (<span id="testCount">0</span>)</h2>
+          <div class="test-pick">
+            <select id="testSelect" aria-label="Choose test"></select>
+            <button class="btn small" type="button" id="btnEditTest">Edit test</button>
+            <button class="btn small danger" type="button" id="btnDelTest">Delete test</button>
+          </div>
+          <div class="counts" id="testSummary"></div>
+          <div id="testMarksList"></div>
         </div>
       </section>
     </main>
@@ -421,7 +467,7 @@
         var students = SEED1_STUDENTS.map(function (s) {
           var id = nid();
           idMap[s[0]] = id;
-          return { id: id, sr: s[1], name: s[2] };
+          return { id: id, sr: s[1], name: s[2], phone: '' };
         });
         var marks = {};
         Object.keys(SEED1_MARKS).forEach(function (ds) {
@@ -435,7 +481,8 @@
           className: '1st Year', session: 'ICS', subject: 'Maths', teacher: 'Aamir Khan',
           students: students,
           marks: marks,
-          lectures: {}
+          lectures: {},
+          tests: []
         };
       }
 
@@ -444,7 +491,7 @@
         var students = SEED2_STUDENTS.map(function (s) {
           var id = nid();
           idMap[s[0]] = id;
-          return { id: id, sr: s[1], name: s[2] };
+          return { id: id, sr: s[1], name: s[2], phone: '' };
         });
         var marks = {};
         Object.keys(SEED2_MARKS).forEach(function (ds) {
@@ -458,7 +505,8 @@
           className: '2nd Year', session: 'ICS', subject: 'Maths', teacher: 'Aamir Khan',
           students: students,
           marks: marks,
-          lectures: {}
+          lectures: {},
+          tests: []
         };
       }
 
@@ -480,6 +528,16 @@
       var hasSecond = false;
       state.registers.forEach(function (r) { if (r.className === '2nd Year') hasSecond = true; });
       if (!hasSecond) state.registers.push(seedRegister2());
+
+      // Migration: phone column + Test Marks — existing registers gain the
+      // new fields without touching any saved attendance or student data.
+      state.registers.forEach(function (r) {
+        if (!Array.isArray(r.tests)) r.tests = [];
+        if (!r.marks) r.marks = {};
+        if (!r.lectures) r.lectures = {};
+        (r.students || []).forEach(function (s) { if (typeof s.phone !== 'string') s.phone = ''; });
+        r.tests.forEach(function (t) { if (!t.marks || typeof t.marks !== 'object') t.marks = {}; });
+      });
 
       // November 2026 backfill: a stored register that has NO marks at all
       // for November 2026 gets that month filled from its seed. A register
@@ -633,7 +691,7 @@
         } else { wrap.hidden = true; }
       }
       document.getElementById('regSwitch').addEventListener('change', function () {
-        state.activeId = this.value; save(); renderAll();
+        state.activeId = this.value; save(); curTestId = null; editingTestId = null; renderAll();
       });
 
       /* ---------- tabs ---------- */
@@ -641,12 +699,13 @@
       tabBtns.forEach(function (b) {
         b.addEventListener('click', function () {
           tabBtns.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-          ['mark', 'month', 'students'].forEach(function (v) {
+          ['mark', 'month', 'students', 'tests'].forEach(function (v) {
             document.getElementById('view-' + v).classList.toggle('active', v === b.getAttribute('data-view'));
           });
           var v = b.getAttribute('data-view');
           if (v === 'mark') renderMark();
           else if (v === 'month') renderMonth();
+          else if (v === 'tests') renderTests();
           else renderStudents();
         });
       });
@@ -772,11 +831,12 @@
             var v3 = (r.marks[ds3] || {})[s.id] || '';
             chips += '<span' + (v3 ? ' class="' + v3.toLowerCase() + '"' : '') + '>' + d3 + (v3 ? ' ' + v3 : '') + '</span>';
           }
+          var phoneLine = s.phone ? '<div class="phone-line">Phone: <a href="tel:' + esc(s.phone.replace(/\s+/g, '')) + '">' + esc(s.phone) + '</a></div>' : '';
           return '<div class="m-card"><div class="top"><span class="sr">' + s.sr + '</span>' +
             '<span class="nm">' + esc(s.name) + '</span>' +
             '<span class="pct">' + (pct === null ? '—' : pct + '%') + '</span></div>' +
             '<div class="stats">Present ' + c.P + ' · Absent ' + c.A + ' · Leave ' + c.L +
-            ' · Previous present ' + prev + ' · Total present ' + (prev + c.P) + '</div>' +
+            ' · Previous present ' + prev + ' · Total present ' + (prev + c.P) + '</div>' + phoneLine +
             '<div class="day-chips">' + chips + '</div></div>';
         }).join('');
       }
@@ -794,7 +854,7 @@
         var r = reg();
         var nr = {
           id: nid(), institution: r.institution, className: '', session: '', subject: '', teacher: r.teacher,
-          students: [], marks: {}, lectures: {}
+          students: [], marks: {}, lectures: {}, tests: []
         };
         state.registers.push(nr);
         state.activeId = nr.id;
@@ -820,10 +880,12 @@
           r.students.forEach(function (s) { if (s.sr > max) max = s.sr; });
           sr = max + 1;
         }
-        r.students.push({ id: nid(), sr: sr, name: name });
+        var phone = document.getElementById('addPhone').value.trim();
+        r.students.push({ id: nid(), sr: sr, name: name, phone: phone });
         save();
         document.getElementById('addName').value = '';
         document.getElementById('addSr').value = '';
+        document.getElementById('addPhone').value = '';
         renderStudents(); renderMark(); renderMonth();
         toast('Student added');
       });
@@ -841,6 +903,7 @@
           return '<div class="stu-row">' +
             '<input class="sr-in" type="number" inputmode="numeric" value="' + s.sr + '" data-sid="' + s.id + '" data-k="sr" aria-label="Serial number for ' + esc(s.name) + '" />' +
             '<input class="nm-in" type="text" value="' + esc(s.name) + '" data-sid="' + s.id + '" data-k="name" aria-label="Name" />' +
+            '<input class="ph-in" type="tel" inputmode="tel" autocomplete="tel" placeholder="Phone" value="' + esc(s.phone || '') + '" data-sid="' + s.id + '" data-k="phone" aria-label="Phone number for ' + esc(s.name) + '" />' +
             '<button class="icon-btn" type="button" data-del="' + s.id + '" aria-label="Remove ' + esc(s.name) + '">&#10005;</button>' +
             '</div>';
         }).join('');
@@ -853,6 +916,8 @@
             if (inp.getAttribute('data-k') === 'sr') {
               var n = parseInt(inp.value, 10);
               if (!isNaN(n)) stu.sr = n;
+            } else if (inp.getAttribute('data-k') === 'phone') {
+              stu.phone = inp.value.trim();
             } else {
               var nm = inp.value.trim();
               if (nm) stu.name = nm;
@@ -869,8 +934,153 @@
             askConfirm('Remove ' + stu.name + ' (Sr. ' + stu.sr + ') from the register? Their attendance marks will also be removed.', function () {
               r2.students = r2.students.filter(function (x) { return x.id !== stu.id; });
               Object.keys(r2.marks).forEach(function (ds) { delete r2.marks[ds][stu.id]; });
-              save(); renderStudents(); renderMark(); renderMonth(); toast('Student removed');
+              (r2.tests || []).forEach(function (t) { if (t.marks) delete t.marks[stu.id]; });
+              save(); renderStudents(); renderMark(); renderMonth(); renderTests(); toast('Student removed');
             });
+          });
+        });
+      }
+
+      /* ---------- test marks ---------- */
+      var curTestId = null;
+      var editingTestId = null;
+      function testsOf(r) { if (!Array.isArray(r.tests)) r.tests = []; return r.tests; }
+      function findTest(r, id) {
+        var found = null;
+        testsOf(r).forEach(function (t) { if (t.id === id) found = t; });
+        return found;
+      }
+      function fmtNum(n) {
+        if (n === null || n === undefined || isNaN(n)) return '—';
+        var v = Math.round(n * 100) / 100;
+        return String(v);
+      }
+      function resetTestForm() {
+        editingTestId = null;
+        document.getElementById('testFormTitle').textContent = 'New test';
+        document.getElementById('btnSaveTest').textContent = 'Create test';
+        document.getElementById('btnCancelEditTest').hidden = true;
+        document.getElementById('tName').value = '';
+        document.getElementById('tDate').value = todayStr();
+        document.getElementById('tTotal').value = '';
+      }
+      document.getElementById('testForm').addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var r = reg();
+        var name = document.getElementById('tName').value.trim();
+        var date = document.getElementById('tDate').value;
+        var total = parseFloat(document.getElementById('tTotal').value);
+        if (!name) { toast('Write the test name first'); return; }
+        if (isNaN(total) || total <= 0) { toast('Write total marks (more than 0)'); return; }
+        if (editingTestId) {
+          var t = findTest(r, editingTestId);
+          if (!t) { resetTestForm(); return; }
+          // marks above the new total would be invalid — reject the edit
+          var over = false;
+          Object.keys(t.marks || {}).forEach(function (sid) {
+            var v = t.marks[sid];
+            if (v !== null && v !== '' && !isNaN(+v) && +v > total) over = true;
+          });
+          if (over) { toast('Some entered marks are above the new total — fix them first'); return; }
+          t.name = name; t.date = date || t.date; t.totalMarks = total;
+          save(); resetTestForm(); renderTests(); toast('Test updated');
+        } else {
+          var nt = { id: nid(), name: name, date: date || todayStr(), totalMarks: total, marks: {} };
+          testsOf(r).push(nt);
+          curTestId = nt.id;
+          save(); resetTestForm(); renderTests(); toast('Test created — now enter marks');
+        }
+      });
+      document.getElementById('btnCancelEditTest').addEventListener('click', function () { resetTestForm(); });
+      document.getElementById('testSelect').addEventListener('change', function () {
+        curTestId = this.value || null; renderTests();
+      });
+      document.getElementById('btnEditTest').addEventListener('click', function () {
+        var r = reg();
+        var t = findTest(r, curTestId);
+        if (!t) { toast('Create a test first'); return; }
+        editingTestId = t.id;
+        document.getElementById('testFormTitle').textContent = 'Edit test';
+        document.getElementById('btnSaveTest').textContent = 'Save changes';
+        document.getElementById('btnCancelEditTest').hidden = false;
+        document.getElementById('tName').value = t.name || '';
+        document.getElementById('tDate').value = t.date || '';
+        document.getElementById('tTotal').value = t.totalMarks;
+        document.getElementById('tName').focus();
+      });
+      document.getElementById('btnDelTest').addEventListener('click', function () {
+        var r = reg();
+        var t = findTest(r, curTestId);
+        if (!t) { toast('Create a test first'); return; }
+        askConfirm('Delete the test "' + t.name + '" with all its marks?', function () {
+          r.tests = testsOf(r).filter(function (x) { return x.id !== t.id; });
+          if (editingTestId === t.id) resetTestForm();
+          curTestId = r.tests.length ? r.tests[r.tests.length - 1].id : null;
+          save(); renderTests(); toast('Test deleted');
+        });
+      });
+
+      function renderTests() {
+        var r = reg();
+        var tests = testsOf(r).slice().sort(function (a, b) {
+          return String(a.date || '').localeCompare(String(b.date || '')) || String(a.name).localeCompare(String(b.name));
+        });
+        document.getElementById('testCount').textContent = tests.length;
+        if (!document.getElementById('tDate').value && !editingTestId) document.getElementById('tDate').value = todayStr();
+        var sel = document.getElementById('testSelect');
+        if (!tests.length) {
+          sel.innerHTML = '<option value="">No test yet — create one above</option>';
+          sel.disabled = true;
+          document.getElementById('testSummary').innerHTML = '';
+          document.getElementById('testMarksList').innerHTML = '<div class="empty-note">No tests yet. Create a test above, then enter each student\'s marks here.</div>';
+          curTestId = null;
+          return;
+        }
+        sel.disabled = false;
+        if (!curTestId || !findTest(r, curTestId)) curTestId = tests[tests.length - 1].id;
+        sel.innerHTML = tests.map(function (t) {
+          return '<option value="' + t.id + '"' + (t.id === curTestId ? ' selected' : '') + '>' +
+            esc(t.name) + (t.date ? ' — ' + esc(t.date) : '') + ' (Total: ' + fmtNum(t.totalMarks) + ')</option>';
+        }).join('');
+        var t = findTest(r, curTestId);
+        var students = sortedStudents(r);
+        var entered = 0, sum = 0;
+        students.forEach(function (s) {
+          var v = t.marks ? t.marks[s.id] : undefined;
+          if (v !== undefined && v !== null && v !== '' && !isNaN(+v)) { entered++; sum += +v; }
+        });
+        var avg = entered ? (sum / entered) : null;
+        var avgPct = (avg !== null && t.totalMarks > 0) ? Math.round((avg / t.totalMarks) * 100) : null;
+        document.getElementById('testSummary').innerHTML =
+          '<span class="chip">Total marks: ' + fmtNum(t.totalMarks) + '</span>' +
+          '<span class="chip">Marks entered: ' + entered + ' / ' + students.length + '</span>' +
+          '<span class="chip p">Class average: ' + (avg === null ? '—' : fmtNum(avg) + (avgPct === null ? '' : ' (' + avgPct + '%)')) + '</span>';
+        var list = document.getElementById('testMarksList');
+        if (!students.length) { list.innerHTML = '<div class="empty-note">No students yet — add them in the Students tab.</div>'; return; }
+        list.innerHTML = students.map(function (s) {
+          var v = t.marks && t.marks[s.id] !== undefined && t.marks[s.id] !== null ? t.marks[s.id] : '';
+          var pct = (v !== '' && !isNaN(+v) && t.totalMarks > 0) ? Math.round((+v / t.totalMarks) * 100) + '%' : '—';
+          return '<div class="test-row">' +
+            '<span class="sr">' + s.sr + '</span>' +
+            '<span class="nm">' + esc(s.name) + '</span>' +
+            '<input class="ob-in" type="number" min="0" step="any" inputmode="decimal" placeholder="—" value="' + (v === '' ? '' : esc(String(v))) + '" data-sid="' + s.id + '" aria-label="Marks for ' + esc(s.name) + '" />' +
+            '<span class="pct-cell">' + pct + '</span>' +
+            '</div>';
+        }).join('');
+        Array.prototype.forEach.call(list.querySelectorAll('input.ob-in'), function (inp) {
+          inp.addEventListener('change', function () {
+            var r2 = reg();
+            var t2 = findTest(r2, curTestId);
+            if (!t2) return;
+            if (!t2.marks) t2.marks = {};
+            var sid = inp.getAttribute('data-sid');
+            var raw = inp.value.trim();
+            if (raw === '') { delete t2.marks[sid]; save(); renderTests(); return; }
+            var v = parseFloat(raw);
+            if (isNaN(v) || v < 0) { toast('Marks must be 0 or more'); renderTests(); return; }
+            if (v > t2.totalMarks) { toast('Marks cannot be more than the total (' + fmtNum(t2.totalMarks) + ')'); renderTests(); return; }
+            t2.marks[sid] = v;
+            save(); renderTests();
           });
         });
       }
@@ -921,6 +1131,37 @@
           });
           html += '</table>';
         });
+
+        var withPhone = students.filter(function (s) { return s.phone; });
+        if (withPhone.length) {
+          html += '<h3>Student Phone Numbers</h3><table><tr><th>Sr. No.</th><th class="nm">Name of Student</th><th class="nm">Phone</th></tr>';
+          withPhone.forEach(function (s) {
+            html += '<tr><td>' + s.sr + '</td><td class="nm">' + esc(s.name) + '</td><td class="nm">' + esc(s.phone) + '</td></tr>';
+          });
+          html += '</table>';
+        }
+
+        var tests = (r.tests || []).slice().sort(function (a, b) {
+          return String(a.date || '').localeCompare(String(b.date || '')) || String(a.name).localeCompare(String(b.name));
+        });
+        tests.forEach(function (t) {
+          var entered = 0, sum = 0;
+          students.forEach(function (s) {
+            var v = t.marks ? t.marks[s.id] : undefined;
+            if (v !== undefined && v !== null && v !== '' && !isNaN(+v)) { entered++; sum += +v; }
+          });
+          var avg = entered ? Math.round((sum / entered) * 100) / 100 : null;
+          html += '<h3>Test: ' + esc(t.name) + (t.date ? ' — ' + esc(t.date) : '') + ' · Total marks: ' + t.totalMarks +
+            ' · Class average: ' + (avg === null ? '—' : avg) + '</h3>';
+          html += '<table><tr><th>Sr. No.</th><th class="nm">Name of Student</th><th>Obtained</th><th>Total</th><th>%</th></tr>';
+          students.forEach(function (s) {
+            var v = t.marks ? t.marks[s.id] : undefined;
+            var has = v !== undefined && v !== null && v !== '' && !isNaN(+v);
+            var pct = has && t.totalMarks > 0 ? Math.round((+v / t.totalMarks) * 100) + '%' : '—';
+            html += '<tr><td>' + s.sr + '</td><td class="nm">' + esc(s.name) + '</td><td>' + (has ? v : '—') + '</td><td>' + t.totalMarks + '</td><td>' + pct + '</td></tr>';
+          });
+          html += '</table>';
+        });
         html += '</body></html>';
         return html;
       }
@@ -946,7 +1187,7 @@
       });
 
       /* ---------- init ---------- */
-      function renderAll() { renderHeader(); renderMark(); renderMonth(); renderStudents(); }
+      function renderAll() { renderHeader(); renderMark(); renderMonth(); renderStudents(); renderTests(); }
       renderAll();
     })();
     </script>
