@@ -165,7 +165,11 @@
       table.reg { border-collapse: collapse; width: 100%; font-size: .82rem; }
       table.reg th, table.reg td { border: 1px solid var(--line); padding: 4px 3px; text-align: center; font-variant-numeric: tabular-nums; }
       table.reg th { background: var(--surface-2); font-weight: 700; }
+      table.reg th.sun { background: var(--accent-soft); }
+      table.reg th.sun .dnum { display: block; }
+      table.reg th.sun .dow { writing-mode: vertical-rl; font-size: .68rem; font-weight: 600; letter-spacing: .04em; }
       table.reg th.nm, table.reg td.nm { text-align: left; padding-left: 8px; min-width: 130px; font-size: .9rem; }
+      table.reg td.sun { background: var(--surface-2); color: var(--muted); }
       table.reg td.m-p { background: var(--p-bg); color: var(--p-ink); font-weight: 700; }
       table.reg td.m-a { background: var(--a-bg); color: var(--a-ink); font-weight: 700; }
       table.reg td.m-l { background: var(--l-bg); color: var(--l-ink); font-weight: 700; }
@@ -191,6 +195,7 @@
         font-size: .78rem; font-weight: 600; background: var(--surface-2); color: var(--muted);
         font-variant-numeric: tabular-nums;
       }
+      .day-chips span.sun { outline: 1px dashed var(--muted); }
       .day-chips span.p { background: var(--p-bg); color: var(--p-ink); }
       .day-chips span.a { background: var(--a-bg); color: var(--a-ink); }
       .day-chips span.l { background: var(--l-bg); color: var(--l-ink); }
@@ -592,6 +597,9 @@
         var y = +ym.slice(0, 4), m = +ym.slice(5, 7);
         return new Date(y, m, 0).getDate();
       }
+      function isSunday(ym, d) {
+        return new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1, d).getDay() === 0;
+      }
       function shiftMonth(ym, delta) {
         var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + delta;
         var d = new Date(y, m, 1);
@@ -736,7 +744,9 @@
         var c = { P: 0, A: 0, L: 0 };
         students.forEach(function (s) { if (day[s.id]) c[day[s.id]]++; });
         var unmarked = students.length - c.P - c.A - c.L;
+        var sunDay = new Date(+curDate.slice(0, 4), +curDate.slice(5, 7) - 1, +curDate.slice(8, 10)).getDay() === 0;
         document.getElementById('markCounts').innerHTML =
+          (sunDay ? '<span class="chip">Sunday</span>' : '') +
           '<span class="chip p">Present: ' + c.P + '</span>' +
           '<span class="chip a">Absent: ' + c.A + '</span>' +
           '<span class="chip l">Leave: ' + c.L + '</span>' +
@@ -795,7 +805,7 @@
         var dim = daysInMonth(curMonth);
         // desktop table
         var head = '<tr><th>Sr.</th><th class="nm">Name of Student</th>';
-        for (var d = 1; d <= dim; d++) head += '<th>' + d + '</th>';
+        for (var d = 1; d <= dim; d++) head += isSunday(curMonth, d) ? '<th class="sun"><span class="dnum">' + d + '</span><span class="dow">Sunday</span></th>' : '<th>' + d + '</th>';
         head += '<th class="tot">P</th><th class="tot">A</th><th class="tot">L</th><th class="tot">Prev P</th><th class="tot">Total P</th><th class="tot">%</th></tr>';
         var body = students.map(function (s) {
           var c = counts[s.id];
@@ -806,7 +816,8 @@
           for (var d2 = 1; d2 <= dim; d2++) {
             var ds = curMonth + '-' + pad(d2);
             var v = (r.marks[ds] || {})[s.id] || '';
-            row += '<td' + (v ? ' class="m-' + v.toLowerCase() + '"' : '') + '>' + v + '</td>';
+            var sunCell = isSunday(curMonth, d2);
+            row += '<td' + (v ? ' class="' + (sunCell ? 'sun ' : '') + 'm-' + v.toLowerCase() + '"' : (sunCell ? ' class="sun"' : '')) + '>' + v + '</td>';
           }
           row += '<td class="tot">' + c.P + '</td><td class="tot">' + c.A + '</td><td class="tot">' + c.L + '</td>' +
             '<td class="tot">' + prev + '</td><td class="tot">' + (prev + c.P) + '</td>' +
@@ -827,7 +838,8 @@
           for (var d3 = 1; d3 <= dim; d3++) {
             var ds3 = curMonth + '-' + pad(d3);
             var v3 = (r.marks[ds3] || {})[s.id] || '';
-            chips += '<span' + (v3 ? ' class="' + v3.toLowerCase() + '"' : '') + '>' + d3 + (v3 ? ' ' + v3 : '') + '</span>';
+            var sun3 = isSunday(curMonth, d3);
+            chips += '<span' + (v3 ? ' class="' + (sun3 ? 'sun ' : '') + v3.toLowerCase() + '"' : (sun3 ? ' class="sun"' : '')) + '>' + d3 + (sun3 ? ' Sun' : '') + (v3 ? ' ' + v3 : '') + '</span>';
           }
           var phoneLine = s.phone ? '<div class="phone-line">Phone: <a href="tel:' + esc(s.phone.replace(/\s+/g, '')) + '">' + esc(s.phone) + '</a></div>' : '';
           return '<div class="m-card"><div class="top"><span class="sr">' + s.sr + '</span>' +
@@ -1096,7 +1108,7 @@
           'h3{font-size:13px;margin:18px 0 6px}table{border-collapse:collapse;width:100%;margin-bottom:8px}' +
           'td,th{border:1px solid #888;padding:3px 5px;font-size:11px;text-align:center}' +
           'td.nm,th.nm{text-align:left}.meta td{border:0;text-align:left;font-size:12px;padding:2px 6px 2px 0}' +
-          '.p{background:#dff0e3}.a{background:#fbe3df}.l{background:#fbf0cd}.tot{background:#eef3ee;font-weight:bold}' +
+          '.sun{background:#f3ecd7}.p{background:#dff0e3}.a{background:#fbe3df}.l{background:#fbf0cd}.tot{background:#eef3ee;font-weight:bold}' +
           (forPrint ? '@page{size:A4 landscape;margin:10mm}' : '');
         var html = '<!doctype html><html><head><meta charset="utf-8"><title>Attendance Register Backup</title><style>' + css + '</style></head><body>';
         html += '<h1>' + esc(r.institution) + '</h1><h2>ATTENDANCE REGISTER</h2>';
@@ -1111,7 +1123,7 @@
           var dim = daysInMonth(ym);
           html += '<h3>' + monthLabel(ym) + ' — Lectures delivered: ' + (r.lectures[ym] || 0) + '</h3>';
           html += '<table><tr><th>Sr. No.</th><th class="nm">Name of Student</th>';
-          for (var d = 1; d <= dim; d++) html += '<th>' + d + '</th>';
+          for (var d = 1; d <= dim; d++) html += isSunday(ym, d) ? '<th class="sun">' + d + '<br>Sunday</th>' : '<th>' + d + '</th>';
           html += '<th>Present</th><th>Absent</th><th>Leave</th><th>Prev Present</th><th>Total Present</th><th>%</th></tr>';
           students.forEach(function (s) {
             var c = counts[s.id];
@@ -1121,7 +1133,8 @@
             html += '<tr><td>' + s.sr + '</td><td class="nm">' + esc(s.name) + '</td>';
             for (var d2 = 1; d2 <= dim; d2++) {
               var v = (r.marks[ym + '-' + pad(d2)] || {})[s.id] || '';
-              html += '<td' + (v ? ' class="' + v.toLowerCase() + '"' : '') + '>' + v + '</td>';
+              var sunX = isSunday(ym, d2);
+              html += '<td' + (v ? ' class="' + (sunX ? 'sun ' : '') + v.toLowerCase() + '"' : (sunX ? ' class="sun"' : '')) + '>' + v + '</td>';
             }
             html += '<td class="tot">' + c.P + '</td><td class="tot">' + c.A + '</td><td class="tot">' + c.L + '</td>' +
               '<td class="tot">' + prev + '</td><td class="tot">' + (prev + c.P) + '</td>' +
