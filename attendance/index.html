@@ -555,7 +555,7 @@
       // (e.g. 29 Nov, Sunday) is never re-added. Seed students are matched
       // to the stored register's students by Sr number.
       // November 2026 lectures: fill in the lecture-day counts the seed
-      // knows (26 for 1st Year, 22 for 2nd Year) when a device has none
+      // knows (26 for 1st Year, 21 for 2nd Year) when a device has none
       // saved for the month — a number already entered is never overwritten,
       // so the 'Lectures delivered' box and the backup totals fill in.
       function seedLectures(r, ym, n) {
@@ -581,7 +581,7 @@
           seedLectures(r, '2026-11', 26);
         } else if (r.className === '2nd Year' && r.session === 'ICS' && r.subject === 'Maths') {
           backfillNov2026(r, SEED2_STUDENTS, SEED2_MARKS);
-          seedLectures(r, '2026-11', 22);
+          seedLectures(r, '2026-11', 21);
         }
       });
 
