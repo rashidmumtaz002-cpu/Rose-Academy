@@ -382,8 +382,10 @@
 
       // 1st Year seed: [live-app student id, Sr, name] in printed register order,
       // and November 2026 marks keyed by that same live-app id (mapped onto the
-      // page's generated ids in seedRegister1 / backfillNov2026). 612 marks:
-      // 514 P, 98 A over 27 lecture days. Blanks stay blank — the 4 unreadable
+      // page's generated ids in seedRegister1 / backfillNov2026). 581 marks:
+      // 497 P, 84 A over 26 lecture days. 29 Nov removed 30 Nov 2026 (Sunday,
+      // zigzag in the photo) on the user's word — 31 marks (17 P, 14 A) deleted.
+      // Blanks stay blank — the 4 unreadable
       // cells from the register photos: Ahmad Bilal (id 9) on 12 Nov,
       // M. Wasif (id 23) on 14 Nov, M. Azhar (id 12) and M. Hamza (id 16) on 22 Nov.
       var SEED1_STUDENTS = [
@@ -422,7 +424,6 @@
         '2026-11-26': { '1': 'P', '2': 'P', '3': 'P', '4': 'P', '5': 'P', '6': 'P', '7': 'P', '8': 'P', '9': 'P', '10': 'P', '11': 'P', '12': 'A', '13': 'P', '14': 'P', '15': 'P', '17': 'P', '18': 'P', '19': 'P', '20': 'P', '21': 'P', '22': 'A', '23': 'P', '24': 'P', '25': 'P', '26': 'P', '27': 'P', '28': 'P', '29': 'P', '30': 'P' },
         '2026-11-27': { '1': 'P', '2': 'P', '3': 'P', '4': 'P', '5': 'P', '6': 'P', '7': 'P', '8': 'P', '9': 'A', '10': 'P', '11': 'P', '12': 'A', '13': 'P', '14': 'P', '15': 'P', '17': 'P', '18': 'A', '19': 'A', '20': 'P', '21': 'P', '22': 'A', '23': 'A', '24': 'P', '25': 'P', '26': 'P', '27': 'P', '28': 'P', '29': 'P', '30': 'P', '31': 'A' },
         '2026-11-28': { '1': 'P', '2': 'P', '3': 'P', '4': 'P', '5': 'P', '6': 'P', '7': 'P', '8': 'P', '9': 'A', '10': 'P', '11': 'P', '12': 'A', '13': 'P', '14': 'P', '15': 'P', '16': 'P', '17': 'P', '18': 'A', '19': 'A', '20': 'P', '21': 'P', '22': 'A', '23': 'P', '24': 'P', '25': 'P', '26': 'A', '27': 'A' },
-        '2026-11-29': { '1': 'A', '2': 'P', '3': 'P', '4': 'P', '5': 'A', '6': 'P', '7': 'P', '8': 'A', '9': 'A', '10': 'P', '11': 'P', '12': 'A', '13': 'A', '14': 'P', '15': 'P', '16': 'A', '17': 'P', '18': 'A', '19': 'A', '20': 'A', '21': 'P', '22': 'P', '23': 'P', '24': 'A', '25': 'P', '26': 'P', '27': 'A', '28': 'A', '29': 'P', '30': 'P', '31': 'A' },
         '2026-11-30': { '1': 'P', '2': 'P', '3': 'P', '4': 'P', '5': 'P', '6': 'P', '7': 'P', '8': 'A', '9': 'A', '10': 'P', '11': 'A', '12': 'P', '13': 'P', '14': 'P', '15': 'P', '16': 'A', '17': 'P', '18': 'P', '19': 'P', '20': 'P', '21': 'P', '22': 'P', '23': 'P', '24': 'P', '25': 'P', '26': 'P', '27': 'P', '28': 'P', '29': 'P', '30': 'P', '31': 'P' },
       };
 
@@ -542,26 +543,20 @@
         r.tests.forEach(function (t) { if (!t.marks || typeof t.marks !== 'object') t.marks = {}; });
       });
 
-      // November 2026 backfill: a stored register that has NO marks at all
-      // for November 2026 gets that month filled from its seed. A register
-      // with ANY November marks keeps its stored marks untouched — marks a
-      // device already saved are never overwritten. Seed students are matched
+      // November 2026 backfill: a stored register gets any November 2026 day
+      // it has NO marks for filled from its seed, one day at a time. A day
+      // that already has stored marks keeps them untouched — marks a device
+      // already saved are never overwritten, and a day removed from the seed
+      // (e.g. 29 Nov, Sunday) is never re-added. Seed students are matched
       // to the stored register's students by Sr number.
-      function nov2026MarkCount(r) {
-        var n = 0;
-        Object.keys(r.marks || {}).forEach(function (ds) {
-          if (ds.slice(0, 7) === '2026-11') n += Object.keys(r.marks[ds]).length;
-        });
-        return n;
-      }
       function backfillNov2026(r, seedStudents, seedMarks) {
         if (!r.marks) r.marks = {};
-        if (nov2026MarkCount(r) > 0) return;
         var bySr = {};
         r.students.forEach(function (s) { bySr[s.sr] = s.id; });
         var idMap = {};
         seedStudents.forEach(function (s) { if (bySr[s[1]]) idMap[s[0]] = bySr[s[1]]; });
         Object.keys(seedMarks).forEach(function (ds) {
+          if (r.marks[ds] && Object.keys(r.marks[ds]).length) return;
           var day = {};
           Object.keys(seedMarks[ds]).forEach(function (sid) { if (idMap[sid]) day[idMap[sid]] = seedMarks[ds][sid]; });
           if (Object.keys(day).length) r.marks[ds] = day;
