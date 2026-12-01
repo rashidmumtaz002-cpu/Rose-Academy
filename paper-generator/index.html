@@ -2145,16 +2145,75 @@ function buildPaperPdf(el){
       return pdf;
     }
     var pageCanvasHeight = Math.floor((pageHeight - margin*2) / imgWidth * canvas.width);
+    /* Safe break points (canvas px): tops of questions, section bars,
+       subheads, chapter heads, the end marker and each .paper block.
+       The CSS already marks these break-inside/break-after:avoid, but
+       html2canvas renders one flat image, so the slicer must honour them.
+       Each break also records its kind: 'h' = heading (.chaphead /
+       .subhead / .secbar), 'n' = .note, '' = anything else. A heading
+       is glued to the question that follows it: a cut placed right
+       after a heading (or after a note trailing a heading) would strand
+       the heading at the bottom of the page, so such breaks are never
+       chosen as cuts while a better one exists. */
+    var SCALE = canvas.width / el.scrollWidth; /* == 2 */
+    var elTop = el.getBoundingClientRect().top;
+    var brk = [{y:0, k:''}];
+    el.querySelectorAll('.paper, .paper .q, .paper .secbar, .paper .subhead, .paper .chaphead, .paper .pend, .paper .note, .paper table.info, .paper .examline, .paper .stu').forEach(function(n){
+      var y = Math.round((n.getBoundingClientRect().top - elTop) * SCALE);
+      if (y > 0 && !brk.some(function(b){ return b.y === y; })){
+        var cl = n.classList || {contains:function(){ return false; }};
+        var kind = (cl.contains('chaphead') || cl.contains('subhead') || cl.contains('secbar')) ? 'h' : (cl.contains('note') ? 'n' : '');
+        brk.push({y:y, k:kind});
+      }
+    });
+    brk.push({y:canvas.height, k:''});
+    brk.sort(function(a, b){ return a.y - b.y; });
+    /* True when cutting at brk[i] would leave a heading as the last thing
+       on the current page: the break(s) just above the cut are a heading,
+       or notes trailing a heading, with nothing substantial between them
+       and the cut. */
+    function cutOrphans(i){
+      var j = i - 1;
+      while (j >= 0 && (brk[j].k === 'h' || brk[j].k === 'n')){
+        if (brk[j].k === 'h') return true;
+        j--;
+      }
+      return false;
+    }
     var rendered = 0, pageIndex = 0;
     while (rendered < canvas.height){
-      var sliceHeight = Math.min(pageCanvasHeight, canvas.height - rendered);
+      var limit = rendered + pageCanvasHeight;
+      var cut = -1, i, j;
+      for (i = 0; i < brk.length; i++){
+        if (brk[i].y > rendered + 200 && brk[i].y <= limit && !cutOrphans(i)) cut = brk[i].y;
+      }
+      if (cut === -1){ /* no heading-safe break in range: any safe break beats splitting a question */
+        for (i = 0; i < brk.length; i++){
+          if (brk[i].y > rendered + 200 && brk[i].y <= limit) cut = brk[i].y;
+        }
+      }
+      if (cut === -1) cut = Math.min(limit, canvas.height); /* a single question taller than a page: fixed cut */
+      /* Don't strand a tiny tail on its own page: if what would remain
+         after this cut is under ~25 mm, back the cut up to earlier safe
+         breaks (repeating while the tail is still a sliver), so the last
+         page holds a whole question plus the paper's end. Backing up
+         only ever makes the current slice shorter, so it still fits. */
+      while (canvas.height - cut > 0 && canvas.height - cut < 210){
+        var prev = -1;
+        for (j = 0; j < brk.length; j++){
+          if (brk[j].y > rendered + 200 && brk[j].y < cut && !cutOrphans(j)) prev = brk[j].y;
+        }
+        if (prev === -1) break;
+        cut = prev;
+      }
+      var sliceHeight = cut - rendered;
       var pc = document.createElement('canvas'); pc.width = canvas.width; pc.height = sliceHeight;
       var cx = pc.getContext('2d'); cx.fillStyle = '#ffffff'; cx.fillRect(0, 0, pc.width, pc.height);
       cx.drawImage(canvas, 0, rendered, canvas.width, sliceHeight, 0, 0, canvas.width, sliceHeight);
       var sliceImgHeight = sliceHeight * imgWidth / canvas.width;
       if (pageIndex > 0) pdf.addPage();
       pdf.addImage(pc.toDataURL('image/jpeg', 0.98), 'JPEG', margin, margin, imgWidth, sliceImgHeight);
-      rendered += sliceHeight; pageIndex++;
+      rendered = cut; pageIndex++;
     }
     return pdf;
   });
