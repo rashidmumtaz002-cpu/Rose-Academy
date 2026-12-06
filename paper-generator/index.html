@@ -543,10 +543,17 @@ sup,sub{font-size:.72em}
 .paper .bubble td,.paper .bubble th{border:1.6px solid #000; padding:3px 5px; text-align:center; color:var(--pcolor,#000)}
 .paper .bubble .cir{display:inline-block; width:15px; height:15px; border:2.2px solid #000; border-radius:50%; font-size:9px; font-weight:700; line-height:13px; vertical-align:middle; color:var(--pcolor,#000)}
 .paper .keyq{font-size:.93em; margin-bottom:5px; position:relative; color:var(--pcolor,#000); font-weight:var(--pweight,600)}
+.paper .keygrid{border-collapse:collapse; width:100%; margin-top:8px; font-family:'Poppins',sans-serif; font-size:13px; color:var(--pcolor,#000)}
+.paper .keygrid td{border:1.4px solid #000; padding:7px 10px; width:25%}
+.paper .keygrid .kcir{display:inline-block; width:19px; height:19px; border:2px solid #000; border-radius:50%; font-size:11px; font-weight:700; line-height:16px; text-align:center; margin-left:5px; vertical-align:middle; -webkit-print-color-adjust:exact; print-color-adjust:exact}
+.paper .keygrid .kcir.on{background:#000; color:#fff}
 .paper .examline{display:flex; flex-wrap:wrap; gap:3px 18px; font-size:.93em; font-weight:700; margin:1px 0 7px; position:relative}
 .paper .codeblank{display:inline-block; min-width:64px; border-bottom:1px dotted #555}
 .paper .qgrid{display:grid; grid-template-columns:1fr 1fr; column-gap:30px; position:relative}
 .paper .qgrid .q{min-width:0}
+.paper .qopts-inline{display:block; margin:3px 0 0 26px; font-size:.95em; color:var(--pcolor,#000); font-weight:600}
+.paper .qopts-inline>span{margin-right:18px}
+.paper.lay3 .q{margin-bottom:calc(var(--qgap,11px) - 3px)}
 .paper .blanks{margin:1px 0 3px}
 .paper .blanks span{display:block; height:1.45em; border-bottom:1px dotted #8f8f8f}
 .paper .chaphead .chnote{margin-left:auto; white-space:nowrap; font-size:.92em}
@@ -891,7 +898,7 @@ var store = { userQ: [], hidden: [], papers: [], settings: { academy:'The Rose A
 try { var raw = localStorage.getItem(LS_KEY); if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') store = Object.assign(store, p); } } catch(e){}
 
 /* paper look settings — MS Word style: font, size, spacing, margins (saved with the other settings) */
-function defaultPS(){ return { font:"'Times New Roman', Times, serif", fontSize:14.5, lineHeight:1.5, margin:14, qGap:11, headSize:27, secColor:'#12264f', chapHead:true, watermark:true, frame:true, tagColor:'#000000', tagSize:12.5, tagStretch:1, headStretch:1, monoHeight:50, wmStyle:'name', printHeader:true, printDate:true, printStudent:true, printKey:false, urduTop:false, urduFont:"'Noto Nastaliq Urdu', serif", layout:'1', partHead:true, sepSubj:false, objBorder:false, subjBorder:false, printSyllabus:true, fontColor:'#000000', fontWeight:600, urduSize:0, eqSize:1 }; }
+function defaultPS(){ return { font:"'Times New Roman', Times, serif", fontSize:14.5, lineHeight:1.5, margin:14, qGap:11, headSize:27, secColor:'#12264f', chapHead:true, watermark:true, frame:true, tagColor:'#000000', tagSize:12.5, tagStretch:1, headStretch:1, monoHeight:50, wmStyle:'name', printHeader:true, printDate:true, printStudent:true, printKey:false, urduTop:false, urduFont:"'Noto Nastaliq Urdu', serif", layout:'1', partHead:true, sepSubj:false, objBorder:false, subjBorder:false, printSyllabus:true, fontColor:'#000000', fontWeight:600, urduSize:0, eqSize:1, bubbleTop:true }; }
 if (!store.settings || typeof store.settings !== 'object') store.settings = { academy:'The Rose Academy Of Sciences', tagline:'' };
 store.settings.ps = Object.assign(defaultPS(), store.settings.ps || {});
 function PS(){ return store.settings.ps; }
@@ -1034,6 +1041,18 @@ function paperQTextHtml(q, medium){
 }
 function mediumLabel(m){ return m === 'en' ? 'English Medium' : (m === 'ur' ? 'Urdu Medium' : 'Dual Medium'); }
 function paperMedium(paper){ return paper && (paper.medium === 'en' || paper.medium === 'ur') ? paper.medium : 'dual'; }
+/* the medium a paper REALLY is: Dual only when the paper's own questions carry
+   both English and Urdu text. Class 11/12 are English-medium only (no Urdu is
+   stored for them), so those papers always read "English Medium" — never
+   "Dual Medium". Urdu text comes only from source papers; nothing is translated. */
+function paperActualMedium(paper){
+  if (paper && interEnOnly(paper.cls, paper.subjectId)) return 'en';
+  var hasEn = false, hasUr = false;
+  if (paper && paper.questions) ['mcq','short','long'].forEach(function(t){ (paper.questions[t] || []).forEach(function(q){ if (q.e) hasEn = true; if (q.u) hasUr = true; }); });
+  if (hasEn && hasUr) return paperMedium(paper);
+  if (hasUr) return 'ur';
+  return 'en';
+}
 function typeLabel(t){ return t==='mcq' ? 'MCQ' : (t==='short' ? 'Short' : 'Long'); }
 
 /* ================= navigation ================= */
@@ -1227,7 +1246,7 @@ function renderDashboard(){
   if (!store.papers.length){ rec.innerHTML = '<p style="color:var(--muted); font-size:13px">No paper saved yet. Press “Generate New Paper” to make your first paper.</p>'; }
   else {
     rec.innerHTML = store.papers.slice(0,5).map(function(pp){
-      return '<div class="toolbar" style="margin-bottom:8px"><b>'+esc(pp.name)+'</b><span class="chip">'+esc(pp.cls)+'</span><span class="chip gray">'+esc(pp.subjectName)+'</span><span class="chip gray">'+mediumLabel(pp.medium)+'</span><span class="chip gray">'+esc(pp.date)+'</span><span class="chip gold">Total Marks: '+pp.totalMarks+'</span><span class="sp"></span><button class="btn sm" onclick="viewPaper(\''+pp.id+'\')">View / Print</button></div>';
+      return '<div class="toolbar" style="margin-bottom:8px"><b>'+esc(pp.name)+'</b><span class="chip">'+esc(pp.cls)+'</span><span class="chip gray">'+esc(pp.subjectName)+'</span><span class="chip gray">'+mediumLabel(paperActualMedium(pp))+'</span><span class="chip gray">'+esc(pp.date)+'</span><span class="chip gold">Total Marks: '+pp.totalMarks+'</span><span class="sp"></span><button class="btn sm" onclick="viewPaper(\''+pp.id+'\')">View / Print</button></div>';
     }).join('');
   }
 }
@@ -1354,7 +1373,7 @@ var todayStr = new Date().toISOString().slice(0,10);
 var W = { step:1, dd:'syllabus', cls:'9th', subject:5, syllabus:'smart', chapters:[], medium:'dual',
   counts:{mcq:10, short:8, long:2}, marks:{mcq:1, short:2, long:5}, attempt:{short:'', long:''},
   sel:{mcq:[], short:[], long:[]}, name:'', category:'Class Test', date:todayStr, time:'1 Hour', bubble:true,
-  pickTab:'mcq', ignore:{mcq:0, short:0, long:0}, blankLines:0, blankType:'1 LINE', twoPerLine:true, longParts:false,
+  pickTab:'mcq', ignore:{mcq:0, short:0, long:0}, blankLines:0, blankType:'1 LINE', twoPerLine:true, longParts:true,
   examSyllabus:'', srcSel:null, manual:false };
 var STEP_NAMES = ['Class & Chapters','Counts & Marks','Select Questions','Paper Details','Preview & Print'];
 function wizPool(type){
@@ -1575,7 +1594,7 @@ function buildPaperFromWizard(){
     medium:W.medium, date:W.date, time:W.time, bubble:W.bubble, totalMarks:wizSelectedMarks(),
     examSyllabus:W.examSyllabus, blankLines:W.blankLines, blankType:W.blankType, twoPerLine:W.twoPerLine, longParts:W.longParts,
     marks:{mcq:W.marks.mcq, short:W.marks.short, long:W.marks.long}, attempt:{short:W.attempt.short, long:W.attempt.long},
-    questions:{ mcq:snap(W.sel.mcq), short:snap(W.sel.short), long:snap(W.sel.long) } };
+    questions:{ mcq:sortByChapter(snap(W.sel.mcq)), short:sortByChapter(snap(W.sel.short)), long:sortByChapter(snap(W.sel.long)) } };
 }
 
 /* ================= paper builder (PTS style): sidebar paper menu + canvas ================= */
@@ -1618,7 +1637,7 @@ function printToolbarHTML(){
   var enSizeOpts = ['11','12','13','14','14.5','15','16','17','18','19','20'].map(function(v){ return '<option value="'+v+'"'+(String(ps.fontSize)===v?' selected':'')+'>'+v+' px</option>'; }).join('');
   var eqOpts = [['0.85','Small'],['1','Normal'],['1.15','Large'],['1.3','Extra Large']].map(function(o){ return '<option value="'+o[0]+'"'+(String(parseFloat(ps.eqSize) || 1)===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('');
   var fwOpts = [['400','Normal'],['500','Medium'],['600','Semi-Bold'],['700','Bold']].map(function(o){ return '<option value="'+o[0]+'"'+(String(ps.fontWeight || 600)===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('');
-  var layOpts = [['1','Layout 1'],['2','Layout 2'],['3','Layout 3']].map(function(o){ return '<option value="'+o[0]+'"'+(String(ps.layout || '1')===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('');
+  var layOpts = [['1','Layout 1 — Classic'],['2','Layout 2 — Two-Column'],['3','Layout 3 — Compact']].map(function(o){ return '<option value="'+o[0]+'"'+(String(ps.layout || '1')===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('');
   var wmVal = ps.watermark ? (ps.wmStyle || 'name') : 'none';
   var wmOpts = [['monogram','Monogram Watermark'],['name','School Name Watermark'],['none','No Watermark']].map(function(o){ return '<option value="'+o[0]+'"'+(wmVal===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('');
   function chk(key, label, on){ return '<label class="ptchk"><input type="checkbox" '+(on?'checked':'')+' onchange="ptSet(\''+key+'\', this.checked)"> '+label+'</label>'; }
@@ -1647,7 +1666,9 @@ function printToolbarHTML(){
       chk('subjBorder','Subjective Border', !!ps.subjBorder)+
       chk('printSyllabus','Print Exam Syllabus', ps.printSyllabus !== false)+
       '<label class="ptchk"><input type="checkbox" '+(W.bubble?'checked':'')+' onchange="ptBubble(this.checked)"> Print Bubble Sheet</label>'+
+      chk('bubbleTop','Bubble Sheet on Top', ps.bubbleTop !== false)+
       chk('printKey','Print Answer Keys', ps.printKey)+
+      chk('frame','Paper Border', ps.frame !== false)+
       chk('urduTop','Print Urdu On Top', ps.urduTop)+
       '<button type="button" class="ptshuffle" onclick="ptShuffle()">SHUFFLE MCQS</button>'+
     '</div>'+
@@ -1765,6 +1786,31 @@ function dlgSources(t){
   wizPool(t).forEach(function(q){ if (q.g && !map[q.g]){ map[q.g] = 1; seen.push(q.g); } });
   return seen;
 }
+/* Which mediums a subject can really offer, from the stored text itself.
+   Class 11/12 are English-medium only: no Urdu is stored for them, so only
+   English is offered. Urdu text comes only from source papers — nothing is
+   ever translated. */
+/* Inter (Class 11/12) is English-medium only — except the subjects that are
+   Urdu by nature (Urdu, Pakistan Studies, Tarjma tul Quran). Stored Urdu in
+   other Inter subjects (e.g. the Urdu paragraphs in Class 12 English
+   Translation questions) is question content, not a Urdu-medium version, so
+   it never makes a paper "Dual Medium". Urdu text comes only from source
+   papers; nothing is ever translated. */
+function interEnOnly(cls, subj){
+  return (cls === 'Inter-I' || cls === 'Inter-II') && subj !== 41 && subj !== 47 && subj !== 48 && subj !== 49;
+}
+function subjHasText(){
+  var h = { en:false, ur:false, inter:interEnOnly(W.cls, W.subject) };
+  allQuestions().forEach(function(q){ if (q.s === W.subject){ if (q.e) h.en = true; if (q.u && !h.inter) h.ur = true; } });
+  return h;
+}
+function fixMediumForSubject(){
+  var h = subjHasText();
+  if (W.medium === 'ur' && !h.ur) W.medium = h.en ? 'en' : 'ur';
+  else if (W.medium === 'dual' && !(h.en && h.ur)) W.medium = h.ur ? 'ur' : 'en';
+  else if (W.medium === 'en' && !h.en) W.medium = h.ur ? 'ur' : 'en';
+  return h;
+}
 function openQDialog(){
   if (!W.pickTab) W.pickTab = 'mcq';
   renderQDialog();
@@ -1788,13 +1834,15 @@ function renderQDialog(){
   var typeOpts = typeDefs.map(function(o){
     return '<option value="'+o[0]+'"'+(t===o[0]?' selected':'')+'>'+(urByType[o[0]] ? o[2] : o[1])+'</option>';
   }).join('');
+  /* medium honesty: only offer the mediums this subject really has text for */
+  var medAvail = fixMediumForSubject();
   var h = '<div class="qdlg-head"><b>Select Your Questions Here.... '+esc(ddClassLabel(W.cls))+' - <span dir="auto">'+esc(subjName)+'</span></b><button class="qdlg-x" onclick="closeQDialog()" aria-label="Close">×</button></div>'+
   '<div class="qdlg-body">'+
     '<div class="qdlg-top">'+cover+'<div class="qdlg-chips">'+chips+'</div></div>'+
     '<div class="frow" style="margin-top:13px">'+
       '<div class="fld"><label>SELECT QUESTION TYPE</label><select id="dqType" onchange="dlgSetType(this.value)">'+typeOpts+'</select></div>'+
       '<div class="fld"><label>Source</label><select id="dqSrc" multiple size="3" onchange="dlgSrcChange(this)">'+srcOpts+'</select><div class="qdlg-srcnote" id="dqSrcNote">'+srcNote+'</div></div>'+
-      '<div class="fld"><label>Medium</label><select id="dqMedium" onchange="dlgSetMedium(this.value)">'+[['en','ENGLISH MEDIUM'],['ur','URDU MEDIUM'],['dual','DUAL MEDIUM']].map(function(o){ return '<option value="'+o[0]+'"'+(W.medium===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select></div>'+
+      '<div class="fld"><label>Medium</label><select id="dqMedium" onchange="dlgSetMedium(this.value)">'+[['en','ENGLISH MEDIUM',medAvail.en],['ur','URDU MEDIUM',medAvail.ur],['dual','DUAL MEDIUM',medAvail.en && medAvail.ur]].map(function(o){ return '<option value="'+o[0]+'"'+(W.medium===o[0]?' selected':'')+(o[2]?'':' disabled')+'>'+o[1]+'</option>'; }).join('')+'</select>'+(medAvail.ur ? '' : '<div class="qdlg-srcnote">'+(medAvail.inter ? 'Class 11/12 is English Medium only — Urdu/Dual Medium is not offered at Inter level.' : 'Urdu text is not available for this subject — English Medium only.')+'</div>')+(medAvail.en ? '' : '<div class="qdlg-srcnote">English text is not available for this subject — Urdu Medium only.</div>')+'</div>'+
       '<div class="fld"><label>&nbsp;</label><button class="btn qbtn-green" style="width:100%" onclick="dlgSearch()">SEARCH</button></div>'+
     '</div>'+
     '<div class="frow">'+
@@ -1895,7 +1943,7 @@ function dlgRefreshSel(){
     '</tbody><tfoot><tr><td colspan="3" style="text-align:right; font-weight:700">Total Marks</td><td colspan="2" style="font-weight:700">'+wizSelectedMarks()+'</td></tr></tfoot></table>';
 }
 function dlgSetType(t){ W.pickTab = t; W.srcSel = null; renderQDialog(); }
-function dlgSetMedium(m){ W.medium = m; dlgRefresh(); }
+function dlgSetMedium(m){ var h = subjHasText(); if (m === 'ur' && !h.ur) m = h.en ? 'en' : 'ur'; else if (m === 'dual' && !(h.en && h.ur)) m = h.ur ? 'ur' : 'en'; else if (m === 'en' && !h.en) m = h.ur ? 'ur' : 'en'; W.medium = m; dlgRefresh(); }
 function dlgSetSyllabus(mode){
   W.syllabus = mode;
   ['mcq','short','long'].forEach(function(x){ W.sel[x] = W.sel[x].filter(function(id){ return wizPool(x).some(function(q){ return q.id === id; }); }); });
@@ -1960,7 +2008,7 @@ function psSetLive(key, val){
   else if (key === 'qGap') ps.qGap = Math.min(24, Math.max(4, parseFloat(val) || 11));
   else if (key === 'headSize') ps.headSize = Math.min(36, Math.max(18, parseFloat(val) || 27));
   else if (key === 'lineHeight') ps.lineHeight = parseFloat(val) || 1.5;
-  else if (key === 'chapHead' || key === 'frame' || key === 'watermark' || key === 'printHeader' || key === 'printDate' || key === 'printStudent' || key === 'printKey' || key === 'urduTop') ps[key] = !!val;
+  else if (key === 'chapHead' || key === 'frame' || key === 'watermark' || key === 'printHeader' || key === 'printDate' || key === 'printStudent' || key === 'printKey' || key === 'urduTop' || key === 'bubbleTop') ps[key] = !!val;
   else ps[key] = val;
   saveStore();
   var pv = document.getElementById('wizPreview');
@@ -1978,9 +2026,29 @@ function saveWizardPaper(){
 function paperStyleAttr(extra){
   var ps = PS();
   var pad = 'padding:'+Math.round(ps.margin*1.15)+'mm '+ps.margin+'mm '+Math.round(ps.margin*1.3)+'mm;';
-  var frame = ps.frame ? 'border:2.2px solid '+ps.secColor+'; outline:1px solid '+ps.secColor+'; outline-offset:-7px;' : 'border:1px solid #bbb;';
+  var frame = ps.frame ? 'border:3px solid '+ps.secColor+'; outline:1.5px solid '+ps.secColor+'; outline-offset:-9px;' : 'border:1px solid #bbb;';
   var urduSize = parseFloat(ps.urduSize) > 0 ? parseFloat(ps.urduSize)+'px' : '1.14em';
   return ' style="font-family:'+ps.font+'; font-size:'+ps.fontSize+'px; line-height:'+ps.lineHeight+'; --qgap:'+ps.qGap+'px; --urfont:'+(ps.urduFont || "'Noto Nastaliq Urdu', serif")+'; --pcolor:'+(ps.fontColor || '#000000')+'; --pweight:'+(ps.fontWeight || 600)+'; --ursize:'+urduSize+'; --eqsize:'+(parseFloat(ps.eqSize) || 1)+'; '+pad+frame+(extra||'')+'"';
+}
+/* book order for a chapter name: "Unit/Ch/Chapter N" (+ "Ex X.Y") sorts numerically;
+   names without a number sort by their position in the CHAP list (import grouping
+   order), so Class 12 English buckets stay in a stable order. Urdu text comes only
+   from source papers — nothing is ever translated. */
+function chapOrderKey(name, idx){
+  var ci = CHAP.indexOf(name || '');
+  var m = /^(Unit|Ch|Chapter)\s+(\d+)\s*[—:\-]\s*(.*)$/.exec(name || '');
+  if (m){
+    var ex = /Ex\s+(\d+)(?:\.(\d+))?/.exec(m[3] || '');
+    return [ +m[2], ex ? +ex[1] : 999, ex && ex[2] != null ? +ex[2] : 999, ci < 0 ? 1e6 + idx : ci ];
+  }
+  return [ 1e6, -1, -1, ci < 0 ? 1e6 + idx : ci ];
+}
+function sortByChapter(list){
+  return list.map(function(q, i){ return { q:q, i:i }; }).sort(function(a, b){
+    var ka = chapOrderKey(a.q.c, a.i), kb = chapOrderKey(b.q.c, b.i);
+    for (var k = 0; k < ka.length; k++){ if (ka[k] !== kb[k]) return ka[k] - kb[k]; }
+    return 0;
+  }).map(function(x){ return x.q; });
 }
 /* split a question list into chapter groups, keeping the order the chapters first appear */
 function chapGroups(list){
@@ -1993,8 +2061,16 @@ function chapHeadHTML(name, note){
   if (!ps.chapHead) return '';
   var urdu = /[\u0600-\u06FF]/.test(name);
   var isQ = /^Q\s*\d/.test(name);
-  var label = isQ ? '' : '<span style="font-family:\'Poppins\',sans-serif; font-size:.7em; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; background:#fff; color:'+ps.secColor+'; padding:2px 8px; border-radius:3px; -webkit-print-color-adjust:exact; print-color-adjust:exact">Chapter</span>';
-  return '<div class="chaphead" style="background:'+ps.secColor+'; color:#fff'+(urdu ? '; direction:rtl; text-align:right; font-family:'+(ps.urduFont || "'Noto Nastaliq Urdu', serif")+'; line-height:2' : '')+'">'+label+'<span>'+esc(name)+'</span>'+(note ? '<span class="chnote">'+esc(note)+'</span>' : '')+'</div>';
+  /* pill honesty: a name that already starts with "Chapter" needs no pill;
+     Unit/Ch names get CHAPTER; topic buckets (Vocabulary, Prepositions, …) get TOPIC */
+  var startsChapter = /^Chapter\b/i.test(name);
+  var isChapter = /^(Unit|Ch)\b/i.test(name);
+  var pill = (isQ || startsChapter) ? '' : (isChapter ? 'Chapter' : 'Topic');
+  var label = pill ? '<span style="font-family:\'Poppins\',sans-serif; font-size:.7em; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; background:#fff; color:'+ps.secColor+'; padding:2px 8px; border-radius:3px; -webkit-print-color-adjust:exact; print-color-adjust:exact">'+pill+'</span>' : '';
+  /* Layout 3 (Compact): light chapter head — pale bar, navy text, navy border */
+  var lay3 = String(ps.layout || '1') === '3';
+  var bg = lay3 ? '#eef1f6' : ps.secColor, fg = lay3 ? ps.secColor : '#fff';
+  return '<div class="chaphead" style="background:'+bg+'; color:'+fg+(lay3 ? '; border:1.6px solid '+ps.secColor : '')+(urdu ? '; direction:rtl; text-align:right; font-family:'+(ps.urduFont || "'Noto Nastaliq Urdu', serif")+'; line-height:2' : '')+'">'+label+'<span>'+esc(name)+'</span>'+(note ? '<span class="chnote">'+esc(note)+'</span>' : '')+'</div>';
 }
 /* the academy monogram (same mark as the Settings preview), at any size */
 function monoSVG(size){
@@ -2021,8 +2097,11 @@ function blankLinesHTML(paper){
 /* part heading (PTS style): centred bold title between thin horizontal rules, marks at the right edge */
 function secbarHTML(title, urduTitle, med, right){
   if (PS().partHead === false) return '';
+  var ps = PS();
   var t = esc(title) + ((med !== 'en' && urduTitle) ? ' <span class="sec-ur">(' + urduTitle + ')</span>' : '');
-  return '<div class="secbar"><span class="sec-title">' + t + '</span>' + (right ? '<span class="sec-marks">' + right + '</span>' : '') + '</div>';
+  /* Layout 3 (Compact): filled navy bar with white text — visibly different from Layouts 1/2 */
+  var st = String(ps.layout || '1') === '3' ? ' style="background:'+ps.secColor+'; color:#fff; border-color:'+ps.secColor+'; -webkit-print-color-adjust:exact; print-color-adjust:exact"' : '';
+  return '<div class="secbar"'+st+'><span class="sec-title">' + t + '</span>' + (right ? '<span class="sec-marks">' + right + '</span>' : '') + '</div>';
 }
 function romanNum(n){
   var T = [[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']]; var s = '';
@@ -2030,16 +2109,16 @@ function romanNum(n){
   return s;
 }
 function paperHTML(paper, withKey){
-  var s = store.settings; var ps = PS(); var med = paperMedium(paper);
+  var s = store.settings; var ps = PS(); var med = paperActualMedium(paper);
+  var lay = String(ps.layout || '1'); var lay1 = lay === '1'; var lay2 = lay === '2'; var lay3 = lay === '3';
   var wm = '';
   if (ps.watermark) wm = ps.wmStyle === 'monogram' ? '<div class="wm"><span class="wmmono">'+monoSVG(430)+'</span></div>' : '<div class="wm"><span>'+esc(s.academy)+'<br>'+esc(s.academy)+'</span></div>';
-  var h = '<div class="paper"'+paperStyleAttr()+'>'+wm+paperHeadHTML(paper.name)+
+  var h = '<div class="paper lay'+lay+'"'+paperStyleAttr()+'>'+wm+paperHeadHTML(paper.name)+
   '<table class="info"><tr><td class="k">Paper Code</td><td><span class="codeblank">&nbsp;</span></td><td class="k">Total Marks</td><td><b>'+paper.totalMarks+'</b></td>'+
   (ps.printDate ? '<td class="k">Time</td><td>'+esc(paper.time)+'</td><td class="k">Date</td><td>'+esc(paper.date)+'</td>' : '')+'</tr></table>'+
   '<div class="examline"><span>Exam: '+esc(paper.category)+'</span><span>Class: '+esc(paper.cls)+'</span><span>Subject: '+esc(paper.subjectName)+'</span><span>'+mediumLabel(med)+'</span>'+(ps.printSyllabus !== false && paper.examSyllabus ? '<span>Syllabus: '+esc(paper.examSyllabus)+'</span>' : '')+'</div>';
   if (ps.printStudent) h += '<div class="stu"><div>Student Name: <span></span></div><div>Roll No: <span style="min-width:90px"></span></div><div>Section: <span style="min-width:90px"></span></div></div>';
   var Q = paper.questions;
-  var lay1 = String(ps.layout || '1') === '1';
   if (Q.mcq.length){
     var obj = secbarHTML('OBJECTIVE PART', 'معروضی حصہ', med, '('+paper.marks.mcq+' x '+Q.mcq.length+' = '+(paper.marks.mcq*Q.mcq.length)+')')+
     '<div class="note">Note: Each question has four options A, B, C and D. Choose the correct one. Cutting or over-writing is not allowed.</div>';
@@ -2049,11 +2128,17 @@ function paperHTML(paper, withKey){
       var items = '';
       g.items.forEach(function(q){
         mn++;
-        var four = lay1 || (!paper.twoPerLine && q.o.every(function(o){ return o.length <= 14; }));
-        items += '<div class="q"><span class="qn">'+mn+'.</span> '+paperQTextHtml(q, med)+
-          '<div class="qopts" style="'+(four?'grid-template-columns:repeat(4,1fr)':'')+'">'+q.o.map(function(o,j){ return '<div><b>('+ 'ABCD'[j] +')</b> '+fmt(o)+'</div>'; }).join('')+'</div></div>';
+        /* Layout 3 (Compact): options run inline on one flowing line after the stem */
+        if (lay3){
+          items += '<div class="q"><span class="qn">'+mn+'.</span> '+paperQTextHtml(q, med)+
+            '<div class="qopts-inline">'+q.o.map(function(o,j){ return '<span><b>('+ 'ABCD'[j] +')</b> '+fmt(o)+'</span>'; }).join(' ')+'</div></div>';
+        } else {
+          var four = (lay1 || !paper.twoPerLine) && q.o.every(function(o){ return o.length <= 14; });
+          items += '<div class="q"><span class="qn">'+mn+'.</span> '+paperQTextHtml(q, med)+
+            '<div class="qopts" style="'+(four?'grid-template-columns:repeat(4,1fr)':'')+'">'+q.o.map(function(o,j){ return '<div><b>('+ 'ABCD'[j] +')</b> '+fmt(o)+'</div>'; }).join('')+'</div></div>';
+        }
       });
-      obj += (!lay1 && paper.twoPerLine) ? '<div class="qgrid">'+items+'</div>' : items;
+      obj += (lay2 && paper.twoPerLine) ? '<div class="qgrid">'+items+'</div>' : items;
     });
     h += ps.objBorder ? '<div class="secbox">'+obj+'</div>' : obj;
   }
@@ -2069,7 +2154,7 @@ function paperHTML(paper, withKey){
         sub += chapHeadHTML(g.c);
         var items = '';
         g.items.forEach(function(q){ items += '<div class="q" style="margin-left:22px"><span class="qn">'+(lay1 ? romanNum(sn+1)+'.' : (sn+1)+'.')+'</span> '+paperQTextHtml(q, med)+blankLinesHTML(paper)+'</div>'; sn++; });
-        sub += (paper.twoPerLine || lay1) ? '<div class="qgrid">'+items+'</div>' : items;
+        sub += ((lay2 || lay3) && paper.twoPerLine) ? '<div class="qgrid">'+items+'</div>' : items;
       });
     }
     if (Q.long.length && paper.longParts){
@@ -2079,8 +2164,8 @@ function paperHTML(paper, withKey){
       chapGroups(Q.long).forEach(function(g){
         sub += chapHeadHTML(g.c);
         var litems = '';
-        g.items.forEach(function(q){ litems += '<div class="q" style="margin-left:22px"><span class="qn">'+(lay1 ? (li+1)+'.' : '('+'abcdefghijklmnopqrstuvwxyz'[li % 26]+')')+'</span> '+paperQTextHtml(q, med)+blankLinesHTML(paper)+'</div>'; li++; });
-        sub += lay1 ? '<div class="qgrid">'+litems+'</div>' : litems;
+        g.items.forEach(function(q){ litems += '<div class="q" style="margin-left:22px"><span class="qn">'+'('+'abcdefghijklmnopqrstuvwxyz'[li % 26]+')'+'</span> '+paperQTextHtml(q, med)+blankLinesHTML(paper)+'</div>'; li++; });
+        sub += ((lay2 || lay3) && paper.twoPerLine) ? '<div class="qgrid">'+litems+'</div>' : litems;
       });
     } else if (Q.long.length){
       var ln = 0;
@@ -2094,16 +2179,22 @@ function paperHTML(paper, withKey){
     }
     if (ps.subjBorder) sub = '<div class="secbox">'+sub+'</div>';
     if (ps.sepSubj && Q.mcq.length){
-      h += '</div><div class="paper"'+paperStyleAttr('margin-top:26px;')+'>'+sub+'<div class="pend">— End of the Paper —</div></div>';
+      h += '</div><div class="paper lay'+lay+'"'+paperStyleAttr('margin-top:26px;')+'>'+sub+'<div class="pend">— End of the Paper —</div></div>';
       subClosed = true;
     } else h += sub;
   }
   if (!subClosed) h += '<div class="pend">— End of the Paper —</div></div>'; /* paper */
-  if (paper.bubble && Q.mcq.length) h += bubbleHTML(paper);
-  if (withKey && Q.mcq.length) h += keyHTML(paper);
-  return h;
+  /* bubble sheet: Top (default, like PakTestSolution — first page, under the
+     header) or End, per the toolbar setting */
+  var out = '';
+  if (paper.bubble && Q.mcq.length && ps.bubbleTop !== false) out += bubbleHTML(paper);
+  out += h;
+  if (paper.bubble && Q.mcq.length && ps.bubbleTop === false) out += bubbleHTML(paper);
+  if (withKey && Q.mcq.length) out += keyHTML(paper);
+  return out;
 }
 function bubbleHTML(paper){
+  var lay = String(PS().layout || '1');
   var n = paper.questions.mcq.length;
   var per = Math.ceil(n/3); var tables = '';
   for (var c = 0; c < 3; c++){
@@ -2113,15 +2204,25 @@ function bubbleHTML(paper){
     }
     if (rows) tables += '<table><tr><th>Q.</th><th>A</th><th>B</th><th>C</th><th>D</th></tr>'+rows+'</table>';
   }
-  return '<div class="paper"'+paperStyleAttr('margin-top:26px;')+'>'+paperHeadHTML('Bubble Sheet — Objective Answers')+
+  return '<div class="paper lay'+lay+'"'+paperStyleAttr('margin-top:26px;')+'>'+paperHeadHTML('Bubble Sheet — Objective Answers')+
   '<div class="stu"><div>Name: <span></span></div><div>Roll No: <span style="min-width:90px"></span></div><div>Class: <span style="min-width:80px">'+esc(paper.cls)+'</span></div><div>Subject: <span style="min-width:110px">'+esc(paper.subjectName)+'</span></div></div>'+
   '<div class="note">Fill the circle of the correct option completely with a blue or black pen.</div>'+
   secbarHTML('BUBBLE SHEET', '', paperMedium(paper), n+' Questions')+
   '<div class="bubble" style="display:flex; gap:16px; flex-wrap:wrap">'+tables+'</div></div>';
 }
 function keyHTML(paper){
-  var rows = paper.questions.mcq.map(function(q, i){ return '<div class="keyq"><b>'+(i+1)+'.</b> Correct option: <b>'+(q.a != null ? 'ABCD'[q.a] : '—')+'</b>'+(q.a != null && q.o[q.a] ? ' — '+fmt(q.o[q.a]) : '')+'</div>'; }).join('');
-  return '<div class="paper"'+paperStyleAttr('margin-top:26px;')+'>'+paperHeadHTML('Answer Key — '+paper.name)+rows+
+  var lay = String(PS().layout || '1');
+  /* compact bubble grid, PakTestSolution style: question number + A/B/C/D
+     circles, the correct one filled black — no long text list */
+  var cells = paper.questions.mcq.map(function(q, i){
+    var opts = [0,1,2,3].map(function(j){ return '<span class="kcir'+(q.a === j ? ' on' : '')+'">'+'ABCD'[j]+'</span>'; }).join('');
+    return '<td><b>'+(i+1)+'.</b> '+opts+'</td>';
+  });
+  var rows = '';
+  for (var r = 0; r < cells.length; r += 4){ rows += '<tr>'+cells.slice(r, r+4).join('')+'</tr>'; }
+  return '<div class="paper lay'+lay+'"'+paperStyleAttr('margin-top:26px;')+'>'+paperHeadHTML('Answer Key — '+paper.name)+
+  '<div class="note">Correct option is filled black.</div>'+
+  '<table class="keygrid">'+rows+'</table>'+
   '<p style="font-size:12.5px; color:#000; font-weight:600; margin-top:12px">Objective (MCQ) key only — short and long questions are checked from the textbook.</p></div>';
 }
 /* ================= print: build the paper PDF, open it in a new tab ================= */
