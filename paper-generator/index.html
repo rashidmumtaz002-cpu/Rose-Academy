@@ -2230,7 +2230,7 @@ function safePdfName(name){
   return ((name || 'Paper').replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)) || 'Paper';
 }
 /* render the paper element into a multi-page A4 PDF document */
-function buildPaperPdf(el){
+function buildPaperPdf(el, framePerPage){
   var wait = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
   return wait.then(function(){ return new Promise(function(r){ setTimeout(r, 60); }); }).then(function(){
     return html2canvas(el, { scale:2, useCORS:true, backgroundColor:'#ffffff', logging:false, windowWidth: el.scrollWidth });
@@ -2241,6 +2241,23 @@ function buildPaperPdf(el){
     var margin = 10;
     var imgWidth = pageWidth - margin*2;
     var imgHeight = canvas.height * imgWidth / canvas.width;
+    /* Frame fix (6 Dec 2026): the sheet's CSS border + outline is drawn once
+       around the whole tall canvas, so when the canvas is sliced into pages
+       the middle pages lose their top and bottom frame lines (page 1 has no
+       bottom border, page 2 has no top border). When the single-paper path
+       asks for it (framePerPage), draw the same double frame on every PDF
+       page so each page is fully framed. Geometry is derived from the real
+       canvas so it matches the sheet's own border exactly: the sheet's outer
+       edge sits at the image edges, 1 CSS px = canvas.width / el.scrollWidth
+       canvas px, and 1 canvas px = imgWidth / canvas.width mm. */
+    var psF = (typeof PS === 'function') ? PS() : {};
+    var drawFrame = !!framePerPage && psF.frame !== false;
+    var pxScale = canvas.width / el.scrollWidth;
+    var px2mm = imgWidth / canvas.width;
+    var frameRGB = (function(h){ h = String(h || '#12264f').replace('#', ''); if (h.length === 3) h = h.split('').map(function(c){ return c + c; }).join(''); var n = parseInt(h, 16); return isNaN(n) ? [18, 38, 79] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]; })(psF.secColor);
+    var frameOuterW = 3 * pxScale * px2mm;   /* 3px solid outer border */
+    var frameInnerW = 1.5 * pxScale * px2mm; /* 1.5px inner outline */
+    var frameInset = 9 * pxScale * px2mm;    /* outline-offset -9px */
     if (imgHeight <= pageHeight - margin*2){
       pdf.addImage(canvas.toDataURL('image/jpeg', 0.98), 'JPEG', margin, margin, imgWidth, imgHeight);
       return pdf;
@@ -2314,6 +2331,13 @@ function buildPaperPdf(el){
       var sliceImgHeight = sliceHeight * imgWidth / canvas.width;
       if (pageIndex > 0) pdf.addPage();
       pdf.addImage(pc.toDataURL('image/jpeg', 0.98), 'JPEG', margin, margin, imgWidth, sliceImgHeight);
+      if (drawFrame){
+        pdf.setDrawColor(frameRGB[0], frameRGB[1], frameRGB[2]);
+        pdf.setLineWidth(frameOuterW);
+        pdf.rect(margin, margin, imgWidth, sliceImgHeight, 'S');
+        pdf.setLineWidth(frameInnerW);
+        pdf.rect(margin + frameInset, margin + frameInset, imgWidth - frameInset * 2, sliceImgHeight - frameInset * 2, 'S');
+      }
       rendered = cut; pageIndex++;
     }
     return pdf;
@@ -2332,7 +2356,7 @@ function printPaper(paper, withKey, forceSave){
   cap.style.cssText = 'position:absolute; left:-10000px; top:0; width:794px; background:#fff;';
   cap.innerHTML = paperHTML(paper, withKey);
   document.body.appendChild(cap);
-  buildPaperPdf(cap).then(function(pdf){
+  buildPaperPdf(cap, true).then(function(pdf){
     if (cap.parentNode) document.body.removeChild(cap);
     if (forceSave){ pdf.save(safePdfName(paper.name)+'.pdf'); closeModal(); return; }
     var url = URL.createObjectURL(pdf.output('blob'));
