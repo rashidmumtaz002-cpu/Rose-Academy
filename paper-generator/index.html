@@ -898,9 +898,13 @@ var store = { userQ: [], hidden: [], papers: [], settings: { academy:'The Rose A
 try { var raw = localStorage.getItem(LS_KEY); if (raw) { var p = JSON.parse(raw); if (p && typeof p === 'object') store = Object.assign(store, p); } } catch(e){}
 
 /* paper look settings — MS Word style: font, size, spacing, margins (saved with the other settings) */
-function defaultPS(){ return { font:"'Times New Roman', Times, serif", fontSize:14.5, lineHeight:1.5, margin:14, qGap:11, headSize:27, secColor:'#12264f', chapHead:true, watermark:true, frame:true, tagColor:'#000000', tagSize:12.5, tagStretch:1, headStretch:1, monoHeight:50, wmStyle:'name', printHeader:true, printDate:true, printStudent:true, printKey:false, urduTop:false, urduFont:"'Noto Nastaliq Urdu', serif", layout:'1', partHead:true, sepSubj:false, objBorder:false, subjBorder:false, printSyllabus:true, fontColor:'#000000', fontWeight:600, urduSize:0, eqSize:1, bubbleTop:true }; }
+function defaultPS(){ return { font:"'Times New Roman', Times, serif", fontSize:14.5, lineHeight:1.5, margin:14, qGap:11, headSize:27, secColor:'#12264f', chapHead:true, watermark:true, frame:true, tagColor:'#000000', tagSize:12.5, tagStretch:1, headStretch:1, monoHeight:50, wmStyle:'name', printHeader:true, printDate:true, printStudent:true, printKey:false, urduTop:false, urduFont:"'Noto Nastaliq Urdu', serif", layout:'1', partHead:true, sepSubj:true, objBorder:false, subjBorder:false, printSyllabus:true, fontColor:'#000000', fontWeight:600, urduSize:0, eqSize:1, bubbleTop:true }; }
 if (!store.settings || typeof store.settings !== 'object') store.settings = { academy:'The Rose Academy Of Sciences', tagline:'' };
 store.settings.ps = Object.assign(defaultPS(), store.settings.ps || {});
+/* Separate-subjective default (7 Dec 2026): the old default was off, and the
+   stored settings carry that stale false — treat it as "never chosen" unless
+   the user explicitly toggled the box (ptSet records sepSubjUser). */
+if (!store.settings.ps.sepSubjUser) store.settings.ps.sepSubj = true;
 function PS(){ return store.settings.ps; }
 function saveStore(){ try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch(e){} }
 
@@ -1678,7 +1682,7 @@ function printToolbarHTML(){
     '</div></div>';
 }
 function ptRefresh(){ var pv = document.getElementById('wizPreview'); if (pv) pv.innerHTML = paperHTML(buildPaperFromWizard(), PS().printKey); }
-function ptSet(key, on){ PS()[key] = !!on; saveStore(); ptRefresh(); }
+function ptSet(key, on){ PS()[key] = !!on; if (key === 'sepSubj') PS().sepSubjUser = true; saveStore(); ptRefresh(); }
 function ptBubble(on){ W.bubble = !!on; ptRefresh(); }
 function ptWatermark(v){ var ps = PS(); ps.wmStyle = v; ps.watermark = v !== 'none'; saveStore(); ptRefresh(); }
 function ptBack(){ closeQDialog(); W.step = 1; W.dd = 'chapters'; renderWizard(); }
@@ -2179,7 +2183,7 @@ function paperHTML(paper, withKey){
     }
     if (ps.subjBorder) sub = '<div class="secbox">'+sub+'</div>';
     if (ps.sepSubj && Q.mcq.length){
-      h += '</div><div class="paper lay'+lay+'"'+paperStyleAttr('margin-top:26px;')+'>'+sub+'<div class="pend">— End of the Paper —</div></div>';
+      h += '</div><div class="paper lay'+lay+' subjsep"'+paperStyleAttr('margin-top:26px;')+'>'+sub+'<div class="pend">— End of the Paper —</div></div>';
       subClosed = true;
     } else h += sub;
   }
@@ -2286,6 +2290,16 @@ function buildPaperPdf(el, framePerPage){
     });
     brk.push({y:canvas.height, k:''});
     brk.sort(function(a, b){ return a.y - b.y; });
+    /* Forced breaks (7 Dec 2026): tops of the subjective-part sheets
+       (.paper.subjsep) — the slicer must start the subjective part on a
+       new PDF page instead of filling the current page with its first
+       questions. A .paper top never splits a question. */
+    var forced = [];
+    el.querySelectorAll('.paper.subjsep').forEach(function(n){
+      var y = Math.round((n.getBoundingClientRect().top - elTop) * SCALE);
+      if (y > 0 && forced.indexOf(y) === -1) forced.push(y);
+    });
+    forced.sort(function(a, b){ return a - b; });
     /* True when cutting at brk[i] would leave a heading as the last thing
        on the current page: the break(s) just above the cut are a heading,
        or notes trailing a heading, with nothing substantial between them
@@ -2301,9 +2315,19 @@ function buildPaperPdf(el, framePerPage){
     var rendered = 0, pageIndex = 0;
     while (rendered < canvas.height){
       var limit = rendered + pageCanvasHeight;
-      var cut = -1, i, j;
-      for (i = 0; i < brk.length; i++){
-        if (brk[i].y > rendered + 200 && brk[i].y <= limit && !cutOrphans(i)) cut = brk[i].y;
+      var cut = -1, i, j, forcedCut = false;
+      /* A forced break inside this page wins: cut exactly at the subjective
+         sheet's top, even though more questions would fit on this page.
+         The >60 guard only skips it when the objective tail on this page
+         is a sliver (under ~7 mm) — then the page is already effectively
+         at the boundary and the subjective part starts here. */
+      for (i = 0; i < forced.length; i++){
+        if (forced[i] > rendered + 60 && forced[i] <= limit){ cut = forced[i]; forcedCut = true; break; }
+      }
+      if (cut === -1){
+        for (i = 0; i < brk.length; i++){
+          if (brk[i].y > rendered + 200 && brk[i].y <= limit && !cutOrphans(i)) cut = brk[i].y;
+        }
       }
       if (cut === -1){ /* no heading-safe break in range: any safe break beats splitting a question */
         for (i = 0; i < brk.length; i++){
@@ -2316,7 +2340,9 @@ function buildPaperPdf(el, framePerPage){
          breaks (repeating while the tail is still a sliver), so the last
          page holds a whole question plus the paper's end. Backing up
          only ever makes the current slice shorter, so it still fits. */
-      while (canvas.height - cut > 0 && canvas.height - cut < 210){
+      /* A forced cut is never backed up: backing up would pull the
+         subjective part back onto this page and undo the separation. */
+      while (!forcedCut && canvas.height - cut > 0 && canvas.height - cut < 210){
         var prev = -1;
         for (j = 0; j < brk.length; j++){
           if (brk[j].y > rendered + 200 && brk[j].y < cut && !cutOrphans(j)) prev = brk[j].y;
@@ -2499,6 +2525,9 @@ document.getElementById('restoreFile').addEventListener('change', function(){
       if (d.settings) store.settings = d.settings;
       if (!store.settings || typeof store.settings !== 'object') store.settings = { academy:'The Rose Academy Of Sciences', tagline:'' };
       store.settings.ps = Object.assign(defaultPS(), store.settings.ps || {});
+      /* same separate-subjective migration as at boot: a restored backup
+         from before 7 Dec 2026 carries the stale sepSubj:false */
+      if (!store.settings.ps.sepSubjUser) store.settings.ps.sepSubj = true;
       saveStore();
       msg.className = 'msg ok'; msg.textContent = 'Backup restored ✓ — '+store.papers.length+' papers and '+store.userQ.length+' of your own questions are back.';
       document.getElementById('setAcademy').value = store.settings.academy; document.getElementById('setTagline').value = store.settings.tagline; fillPaperSettings();
