@@ -1883,12 +1883,12 @@ function renderQDialog(){
   dlgRefresh();
 }
 /* source pill for a result row (PTS style): exercise chapters get the dark-green
-   "Exercise" pill, "Other" chapters the yellow "Additional" pill */
+   "Exercise" pill, every other chapter the yellow "Additional" pill (user 7 Dec:
+   exercise questions show Exercise, the rest show Additional; never on the paper) */
 function dlgSrcPill(q){
   var c = q.c || '';
-  if (/\bOther\b/.test(c)) return '<span class="qpill add">Additional</span>';
   if (/\bEx\b/.test(c)) return '<span class="qpill ex">Exercise</span>';
-  return '';
+  return '<span class="qpill add">Additional</span>';
 }
 /* one search-result row (PTS style): narrow left column with the number in the
    topic + source pill; English stem left, Urdu stem right (RTL); MCQ options in
