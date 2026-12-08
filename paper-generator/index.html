@@ -2040,7 +2040,7 @@ function paperStyleAttr(extra){
    from source papers — nothing is ever translated. */
 function chapOrderKey(name, idx){
   var ci = CHAP.indexOf(name || '');
-  var m = /^(Unit|Ch|Chapter)\s+(\d+)\s*[—:\-]\s*(.*)$/.exec(name || '');
+  var m = /^(Unit|Ch|Chapter|سبق)\s+(\d+)\s*[—:\-]\s*(.*)$/.exec(name || '');
   if (m){
     var ex = /Ex\s+(\d+)(?:\.(\d+))?/.exec(m[3] || '');
     return [ +m[2], ex ? +ex[1] : 999, ex && ex[2] != null ? +ex[2] : 999, ci < 0 ? 1e6 + idx : ci ];
